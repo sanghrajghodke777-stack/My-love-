@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
@@ -19,8 +20,7 @@ const ALLOWED_MOODS = new Set([
   'Always here for you',
 ]);
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
-const REPLIES_FILE = path.join(DATA_DIR, 'replies.json');
+const REPLIES_FILE = path.join(os.tmpdir(), 'yours-always-store.json');
 
 let memoryReplies: ReplyRecord[] = [];
 let memoryHearts = 0;
@@ -48,7 +48,6 @@ async function writeStore(data: StoreData): Promise<void> {
   memoryReplies = data.replies;
   memoryHearts = data.hearts;
   try {
-    await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(REPLIES_FILE, JSON.stringify(data, null, 2), 'utf8');
   } catch {
     // Fallback to in-memory store if filesystem is read-only

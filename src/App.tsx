@@ -7,6 +7,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { ConfessionPage } from './components/ConfessionPage';
 import { CoverScreen } from './components/CoverScreen';
 import {
+  incrementKeepsakeHeart,
+  loadKeepsakeSnapshot,
+  removeKeepsakeReply,
+  saveKeepsakeReply,
+} from './utils/keepsakeStore';
+import {
   LetterContent,
   ReplyEntry,
   parseLetterFromSearch,
@@ -30,16 +36,9 @@ export default function App() {
     setRepliesLoading(true);
     setRepliesError(null);
     try {
-      const response = await fetch('/api/replies');
-      if (!response.ok) {
-        throw new Error('Could not load saved replies.');
-      }
-      const data = (await response.json()) as {
-        replies?: ReplyEntry[];
-        hearts?: number;
-      };
-      setReplies(Array.isArray(data.replies) ? data.replies : []);
-      setHeartsCount(typeof data.hearts === 'number' ? data.hearts : 0);
+      const snapshot = await loadKeepsakeSnapshot();
+      setReplies(snapshot.replies);
+      setHeartsCount(snapshot.hearts);
     } catch {
       setRepliesError('Unable to load replies right now.');
     } finally {
@@ -69,7 +68,7 @@ export default function App() {
     const nextUrl = `${targetPath}${cleanedSearch}`;
     window.history.pushState(null, '', nextUrl);
     setView(target);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    window.scrollTo(0, 0);
   }
 
   async function handleAddReply(input: {
@@ -77,47 +76,18 @@ export default function App() {
     mood: string;
     message: string;
   }) {
-    const response = await fetch('/api/replies', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-
-    const data = (await response.json()) as {
-      reply?: ReplyEntry;
-      error?: string;
-    };
-
-    if (!response.ok || !data.reply) {
-      throw new Error(data.error ?? 'Could not save your reply.');
-    }
-
-    setReplies((prev) => [data.reply!, ...prev]);
+    const saved = await saveKeepsakeReply(input);
+    setReplies((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
   }
 
   async function handleDeleteReply(id: string) {
-    const response = await fetch(`/api/replies/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    if (response.ok) {
-      setReplies((prev) => prev.filter((item) => item.id !== id));
-    }
+    await removeKeepsakeReply(id);
+    setReplies((prev) => prev.filter((item) => item.id !== id));
   }
 
   async function handleSendHeart() {
-    try {
-      const response = await fetch('/api/hearts', { method: 'POST' });
-      if (response.ok) {
-        const data = (await response.json()) as { hearts?: number };
-        if (typeof data.hearts === 'number') {
-          setHeartsCount(data.hearts);
-          return;
-        }
-      }
-    } catch {
-      // Optimistic fallback below
-    }
-    setHeartsCount((prev) => prev + 1);
+    const updatedHearts = await incrementKeepsakeHeart();
+    setHeartsCount(updatedHearts);
   }
 
   return view === 'cover' ? (

@@ -1,4 +1,4 @@
-import { MouseEvent, useState } from 'react';
+import { MouseEvent, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, Heart } from 'lucide-react';
 import {
@@ -45,10 +45,21 @@ export function ConfessionPage({
   const prefersReducedMotion = useReducedMotion();
   const [floatingHearts, setFloatingHearts] = useState<FloatingHeartParticle[]>([]);
   const [heartPulse, setHeartPulse] = useState(false);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const timerId of timersRef.current) {
+        window.clearTimeout(timerId);
+      }
+      timersRef.current = [];
+    };
+  }, []);
 
   async function handleHeartTap(event: MouseEvent<HTMLButtonElement>) {
     setHeartPulse(true);
-    setTimeout(() => setHeartPulse(false), 260);
+    const pulseTimer = window.setTimeout(() => setHeartPulse(false), 260);
+    timersRef.current.push(pulseTimer);
 
     const rect = event.currentTarget.getBoundingClientRect();
     const originX = rect.left + rect.width / 2;
@@ -59,9 +70,10 @@ export function ConfessionPage({
     const batchIds = new Set(burst.map((item) => item.id));
 
     setFloatingHearts((prev) => [...prev.slice(-18), ...burst]);
-    setTimeout(() => {
+    const clearTimer = window.setTimeout(() => {
       setFloatingHearts((prev) => prev.filter((item) => !batchIds.has(item.id)));
     }, 2500);
+    timersRef.current.push(clearTimer);
 
     await onSendHeart();
   }
