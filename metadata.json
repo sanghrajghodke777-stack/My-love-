@@ -1,0 +1,6 @@
+{
+  "name": "Yours Always",
+  "description": "A heartfelt interactive love letter and reply keepsake designed to tap, open, and respond seamlessly on any device.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
